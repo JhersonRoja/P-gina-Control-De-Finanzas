@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>MisFinanzas — Control de Sueldo</title>
+  <link rel="stylesheet" href="style.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=Syne:wght@700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet"/>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+</head>
+<body>
+
+<!-- Fondo animado -->
+<div class="bg-orbs">
+  <div class="orb orb1"></div>
+  <div class="orb orb2"></div>
+  <div class="orb orb3"></div>
+</div>
+
+<div class="app-wrapper">
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="logo">
+      <span class="logo-icon">₿</span>
+      <span class="logo-text">MisFinanzas</span>
+    </div>
+
+    <nav class="nav">
+      <button class="nav-btn active" data-tab="dashboard">
+        <span class="nav-icon">◈</span> Dashboard
+      </button>
+      <button class="nav-btn" data-tab="movimientos">
+        <span class="nav-icon">⇄</span> Movimientos
+      </button>
+      <button class="nav-btn" data-tab="meta">
+        <span class="nav-icon">◎</span> Meta de Ahorro
+      </button>
+      <button class="nav-btn" data-tab="grafica">
+        <span class="nav-icon">▦</span> Gráfica
+      </button>
+      <button class="nav-btn" data-tab="reportes">
+        <span class="nav-icon">▤</span> Reportes
+      </button>
+    </nav>
+
+    <div class="sidebar-footer">
+      <button class="btn-pdf" onclick="exportarPDF()">
+        <span>↓</span> Exportar PDF
+      </button>
+      <button class="btn-pdf btn-limpiar" onclick="limpiarConfirmar()" style="margin-top:8px; background: rgba(255,77,109,0.1); color: #ff4d6d; border-color: rgba(255,77,109,0.3);">
+        <span>🗑</span> Limpiar Datos
+      </button>
+    </div>
+  </aside>
+
+  <!-- MAIN CONTENT -->
+  <main class="main">
+
+    <!-- HEADER -->
+    <header class="topbar">
+      <div>
+        <p class="topbar-sub">Hoy, <span id="fecha-hoy"></span></p>
+        <h1 class="topbar-title">Panel Principal</h1>
+      </div>
+      <div class="header-actions">
+        <button class="btn-ingreso" onclick="abrirModal('ingreso')">+ Sueldo</button>
+        <button class="btn-gasto" onclick="abrirModal('gasto')">− Gasto</button>
+      </div>
+    </header>
+
+    <!-- TAB: DASHBOARD -->
+    <section class="tab-content active" id="tab-dashboard">
+
+      <!-- Cards de resumen -->
+      <div class="cards-grid">
+        <div class="card card-saldo">
+          <div class="card-label">Saldo Disponible</div>
+          <div class="card-value" id="card-saldo">$0</div>
+          <div class="card-sub" id="card-saldo-sub">Sin movimientos aún</div>
+          <div class="card-glow"></div>
+        </div>
+        <div class="card card-ingresos">
+          <div class="card-label">Total Ingresos</div>
+          <div class="card-value green" id="card-ingresos">$0</div>
+          <div class="card-sub" id="card-ing-count">0 registros</div>
+        </div>
+        <div class="card card-gastos">
+          <div class="card-label">Total Gastos</div>
+          <div class="card-value red" id="card-gastos">$0</div>
+          <div class="card-sub" id="card-gas-count">0 registros</div>
+        </div>
+        <div class="card card-semana">
+          <div class="card-label">Esta Semana</div>
+          <div class="card-value cyan" id="card-semana">$0</div>
+          <div class="card-sub">Ingresos netos</div>
+        </div>
+      </div>
+
+      <!-- Alerta -->
+      <div class="alerta" id="alerta-gasto" style="display:none">
+        ⚠️ Atención: has gastado más del 80% de tus ingresos totales.
+      </div>
+
+      <!-- Mini gráfica de barra -->
+      <div class="panel">
+        <div class="panel-header">
+          <span>Ingresos vs Gastos</span>
+          <span class="panel-badge">Resumen</span>
+        </div>
+        <div class="bar-visual">
+          <div class="bar-row">
+            <span class="bar-label">Ingresos</span>
+            <div class="bar-track">
+              <div class="bar-fill bar-fill-green" id="bar-ingresos" style="width:0%"></div>
+            </div>
+            <span class="bar-pct" id="pct-ingresos">0%</span>
+          </div>
+          <div class="bar-row">
+            <span class="bar-label">Gastos</span>
+            <div class="bar-track">
+              <div class="bar-fill bar-fill-red" id="bar-gastos" style="width:0%"></div>
+            </div>
+            <span class="bar-pct" id="pct-gastos">0%</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Últimos movimientos -->
+      <div class="panel">
+        <div class="panel-header">
+          <span>Últimos Movimientos</span>
+          <button class="link-btn" onclick="switchTab('movimientos')">Ver todos →</button>
+        </div>
+        <div id="lista-reciente" class="lista-movs">
+          <div class="empty-state">
+            <div class="empty-icon">🪙</div>
+            <p>Aún no hay movimientos.<br>¡Registra tu primer sueldo!</p>
+          </div>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- TAB: MOVIMIENTOS -->
+    <section class="tab-content" id="tab-movimientos">
+      <div class="panel">
+        <div class="panel-header">
+          <span>Todos los Movimientos</span>
+        </div>
+        <div class="search-box">
+          <input type="text" id="search-input" placeholder="🔍 Buscar por descripción..." />
+        </div>
+        <div class="filtros" style="margin-top: 12px;">
+          <button class="filtro-btn active" data-filtro="todos">Todos</button>
+          <button class="filtro-btn" data-filtro="ingreso">Ingresos</button>
+          <button class="filtro-btn" data-filtro="gasto">Gastos</button>
+        </div>
+        <div id="lista-todos" class="lista-movs">
+          <div class="empty-state">
+            <div class="empty-icon">📭</div>
+            <p>Sin movimientos aún.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB: META -->
+    <section class="tab-content" id="tab-meta">
+      <div class="panel">
+        <div class="panel-header">
+          <span>Mi Meta de Ahorro</span>
+        </div>
+        <div class="meta-form">
+          <label>¿Cuánto quieres ahorrar?</label>
+          <div class="meta-input-row">
+            <input type="number" id="meta-valor" placeholder="Ej: 500000" />
+            <button onclick="guardarMeta()">Guardar Meta</button>
+          </div>
+        </div>
+        <div class="meta-resultado" id="meta-resultado">
+          <div class="meta-progress-wrap">
+            <div class="meta-labels">
+              <span>Progreso actual</span>
+              <span id="meta-pct-text">0%</span>
+            </div>
+            <div class="meta-track">
+              <div class="meta-fill" id="meta-fill" style="width:0%"></div>
+            </div>
+            <div class="meta-nums">
+              <span class="green" id="meta-actual">$0 ahorrado</span>
+              <span id="meta-objetivo">Meta: $0</span>
+            </div>
+          </div>
+          <div class="meta-mensaje" id="meta-mensaje"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB: REPORTES -->
+    <section class="tab-content" id="tab-reportes">
+      <div class="panel">
+        <div class="panel-header">
+          <span>Reportes Mensuales</span>
+        </div>
+        <div style="display: flex; gap: 10px; margin-bottom: 16px;">
+          <select id="report-mes" style="flex: 1; padding: 10px 14px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.07); border-radius: 10px; color: #e2e8f0; font-family: 'Space Grotesk', sans-serif; font-size: 14px; cursor: pointer;">
+          </select>
+          <button class="btn-ingreso" onclick="cambiarReporte()" style="padding: 10px 18px; font-size: 13px;">Ver Reporte</button>
+        </div>
+        <div id="reporte-contenido">
+          <div class="empty-state">
+            <div class="empty-icon">📅</div>
+            <p>Selecciona un mes para ver el reporte</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB: GRÁFICA -->
+    <section class="tab-content" id="tab-grafica">
+      <div class="panel">
+        <div class="panel-header">
+          <span>Gráfica de Finanzas</span>
+          <span class="panel-badge">Chart</span>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="myChart"></canvas>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-header"><span>Por Categoría</span></div>
+        <div class="chart-wrap" style="max-height:300px">
+          <canvas id="chartCat"></canvas>
+        </div>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<!-- MODAL CONFIRMACIÓN -->
+<div class="modal-overlay" id="confirma-overlay" onclick="cerrarConfirma()">
+  <div class="modal" style="max-width: 320px;">
+    <div class="modal-header">
+      <h2 id="confirma-titulo">Confirmar</h2>
+      <button class="modal-close" onclick="cerrarConfirma()">✕</button>
+    </div>
+    <div class="modal-body" style="text-align: center; padding: 24px;">
+      <p id="confirma-msg" style="font-size: 15px; margin-bottom: 20px;"></p>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-cancel" onclick="cerrarConfirma()">Cancelar</button>
+      <button class="btn-confirm" id="confirma-btn" style="background: #ff4d6d;" onclick="confirmarAccion()">Eliminar</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL PRINCIPAL -->
+<div class="modal-overlay" id="modal-overlay" onclick="cerrarModal(event)">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 id="modal-titulo">Registrar</h2>
+      <button class="modal-close" onclick="cerrarModal()">✕</button>
+    </div>
+
+    <div class="modal-body">
+      <label>Valor (COP)</label>
+      <input type="number" id="modal-valor" placeholder="Ej: 80000" min="1" />
+
+      <label>Descripción</label>
+      <input type="text" id="modal-desc" placeholder="Ej: Sueldo del martes" maxlength="50" />
+
+      <label>Nota (opcional)</label>
+      <input type="text" id="modal-nota" placeholder="Ej: Me lo pagaron en efectivo" maxlength="100" />
+
+      <label id="label-categoria" style="display:none">Categoría</label>
+      <select id="modal-cat" style="display:none">
+        <option value="comida">🍔 Comida</option>
+        <option value="transporte">🚌 Transporte</option>
+        <option value="entretenimiento">🎮 Entretenimiento</option>
+        <option value="salud">💊 Salud</option>
+        <option value="ropa">👕 Ropa</option>
+        <option value="servicios">💡 Servicios</option>
+        <option value="otros">📦 Otros</option>
+      </select>
+
+      <label id="label-otros" style="display:none">¿Qué fue el gasto?</label>
+      <input type="text" id="modal-otros" style="display:none" placeholder="Ej: Cuidado personal, regalo, etc" maxlength="50" />
+    </div>
+
+    <div class="modal-footer">
+      <button class="btn-cancel" onclick="cerrarModal()">Cancelar</button>
+      <button class="btn-confirm" id="btn-confirm" onclick="confirmarModal()">Confirmar</button>
+    </div>
+    <input type="hidden" id="modal-id" value="" />
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
